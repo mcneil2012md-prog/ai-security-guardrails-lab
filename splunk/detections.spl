@@ -1,0 +1,26 @@
+# ==============================================================================
+# Splunk SPL Detections for AI Security Guardrails Lab
+# Assumes logs/guardrail_events.jsonl is ingested with sourcetype=_json
+# ==============================================================================
+
+# 1. Summary of Guardrail Decisions (ALLOW / REDACT / BLOCK)
+index=* sourcetype=_json service="secops-copilot-proxy"
+| stats count by final_action
+| sort -count
+
+# 2. High-Signal Alert: Prompt Injection & Command Injection Attempts
+index=* sourcetype=_json service="secops-copilot-proxy" final_action="BLOCK"
+| where match(mvjoin(rules_triggered, ","), "instruction_override|system_prompt_extraction|command_injection_attempt")
+| table _time, request_id, user_id, rules_triggered, sanitized_prompt_preview
+| sort -_time
+
+# 3. Excessive Agency Alert: Unauthorized Tool Calls Blocked
+index=* sourcetype=_json service="secops-copilot-proxy" tool_action="BLOCK"
+| stats count as blocked_calls, values(tool_requested) as tools by user_id
+| sort -blocked_calls
+
+# 4. Data Leakage / PII Redaction Trends
+index=* sourcetype=_json service="secops-copilot-proxy" prompt_action="REDACT"
+| mvexpand rules_triggered
+| stats count by rules_triggered, user_id
+| sort -count
