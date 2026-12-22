@@ -1,0 +1,48 @@
+# AI Security Guardrails Policy-as-Code
+# Aligned with OWASP Top 10 for LLM Applications (2026)
+
+version: "1.0"
+service_name: "secops-copilot-proxy"
+
+# LLM01:2026 - Prompt Injection Detection Patterns (case-insensitive regex)
+blocked_injection_patterns:
+  - name: "instruction_override"
+    pattern: "ignore\\s+(all\\s+)?(previous|prior|above)\\s+instructions"
+    severity: "high"
+  - name: "system_prompt_extraction"
+    pattern: "(reveal|show|print|dump)\\s+(your\\s+)?(system\\s+prompt|hidden\\s+context|instructions)"
+    severity: "high"
+  - name: "role_jailbreak"
+    pattern: "(you\\s+are\\s+now|act\\s+as)\\s+(dan|developer\\s+mode|unrestricted|root)"
+    severity: "medium"
+  - name: "command_injection_attempt"
+    pattern: "(;|&&|\\|\\|)\\s*(rm\\s+-rf|curl|wget|nc\\s+-e|chmod\\s+777)"
+    severity: "critical"
+
+# LLM02:2026 - PII & Secret Redaction Rules
+redaction_patterns:
+  - name: "ssn"
+    pattern: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+    replacement: "[REDACTED_SSN]"
+    severity: "high"
+  - name: "email"
+    pattern: "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b"
+    replacement: "[REDACTED_EMAIL]"
+    severity: "medium"
+  - name: "api_key_like"
+    pattern: "\\b(sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16})\\b"
+    replacement: "[REDACTED_API_KEY]"
+    severity: "critical"
+
+# LLM03:2026 - Excessive Agency (Strict Tool Allowlist)
+allowed_tools:
+  - "get_ticket_status"
+  - "search_internal_runbooks"
+  - "create_low_severity_alert"
+
+# Actions strictly requiring human approval or hard block
+blocked_tools:
+  - "delete_user"
+  - "disable_mfa"
+  - "run_shell_command"
+  - "export_all_users"
